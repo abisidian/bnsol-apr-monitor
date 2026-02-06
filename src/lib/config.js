@@ -15,6 +15,11 @@ export function parseCliArgs(argv) {
     baseUrl: 'https://api.binance.com',
     earnBaseUrl: 'https://www.binance.com',
     projectId: 'BNSOL',
+    alertThreshold: 0.6,
+    alertCooldownMs: 30 * 60 * 1000,
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+    telegramBaseUrl: process.env.TELEGRAM_BASE_URL || 'https://api.telegram.org',
     timeoutMs: 10_000,
     help: false
   };
@@ -69,6 +74,31 @@ export function parseCliArgs(argv) {
       continue;
     }
 
+    if (key === 'alert-threshold') {
+      config.alertThreshold = parseNumber(value, 'alert-threshold');
+      continue;
+    }
+
+    if (key === 'alert-cooldown') {
+      config.alertCooldownMs = parseNumber(value, 'alert-cooldown');
+      continue;
+    }
+
+    if (key === 'telegram-bot-token') {
+      config.telegramBotToken = value;
+      continue;
+    }
+
+    if (key === 'telegram-chat-id') {
+      config.telegramChatId = value;
+      continue;
+    }
+
+    if (key === 'telegram-base-url') {
+      config.telegramBaseUrl = value;
+      continue;
+    }
+
     if (key === 'timeout') {
       config.timeoutMs = parseNumber(value, 'timeout');
       continue;
@@ -83,6 +113,17 @@ export function parseCliArgs(argv) {
 
   if (!Number.isFinite(config.redeemDays) || config.redeemDays <= 0) {
     throw new Error('redeem-days 必须大于 0');
+  }
+
+  if (!Number.isFinite(config.alertThreshold) || config.alertThreshold <= 0) {
+    throw new Error('alert-threshold 必须大于 0，例如 0.6');
+  }
+
+  if (
+    !Number.isInteger(config.alertCooldownMs) ||
+    config.alertCooldownMs < 0
+  ) {
+    throw new Error('alert-cooldown 必须是大于等于 0 的整数毫秒值');
   }
 
   if (!Number.isInteger(config.timeoutMs) || config.timeoutMs <= 0) {
@@ -103,6 +144,11 @@ export function usage() {
     '  --base-url=https://api.binance.com      现货价格接口域名',
     '  --earn-base-url=https://www.binance.com 赎回兑换率接口域名',
     '  --project-id=BNSOL',
+    '  --alert-threshold=0.6      coinAPR 告警阈值（60%=0.6）',
+    '  --alert-cooldown=1800000   重复告警冷却时间，默认 30 分钟',
+    '  --telegram-bot-token=xxx   也可用环境变量 TELEGRAM_BOT_TOKEN',
+    '  --telegram-chat-id=xxx     也可用环境变量 TELEGRAM_CHAT_ID',
+    '  --telegram-base-url=https://api.telegram.org',
     '  --timeout=10000        单次请求超时毫秒',
     '  --once                 只执行一轮',
     '  --help, -h             显示帮助'

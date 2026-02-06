@@ -11,6 +11,7 @@ Node.js 命令行脚本，每分钟监控 Binance `BNSOL/SOL` 市价，并对比
   - `coinAPR = periodReturn * (365 / redeemDays)`
   - `coinAPY = (1 + periodReturn)^(365 / redeemDays) - 1`
 - 默认每 60 秒输出一行监控结果
+- 当 `coinAPR >= 60%`（默认阈值 `0.6`）时可触发 Telegram 告警
 
 ## 环境要求
 
@@ -32,6 +33,15 @@ npm start -- --once
 
 ```bash
 npm start -- --interval=60000 --redeem-days=4 --symbol=BNSOLSOL --project-id=BNSOL
+```
+
+配置 Telegram 告警（APR 大于 60%）：
+
+```bash
+export TELEGRAM_BOT_TOKEN="123456:abc"
+export TELEGRAM_CHAT_ID="-100xxxxxxxxxx"
+
+npm start -- --alert-threshold=0.6
 ```
 
 查看参数：
