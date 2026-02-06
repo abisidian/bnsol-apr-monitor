@@ -40,3 +40,31 @@ test('发送 telegram 消息使用正确的 HTTP 请求', async () => {
     })
   );
 });
+
+test('chat id 支持 t.me channel 链接', async () => {
+  let requestBody = '';
+
+  await sendTelegramMessage({
+    botToken: '123:abc',
+    chatId: 'https://t.me/abisidian_arb_monitor',
+    text: 'hello',
+    baseUrl: 'https://api.telegram.org',
+    fetchImpl: async (_url, init) => {
+      requestBody = init.body;
+      return {
+        ok: true,
+        json: async () => ({ ok: true }),
+        text: async () => ''
+      };
+    }
+  });
+
+  assert.equal(
+    requestBody,
+    JSON.stringify({
+      chat_id: '@abisidian_arb_monitor',
+      text: 'hello',
+      disable_web_page_preview: true
+    })
+  );
+});

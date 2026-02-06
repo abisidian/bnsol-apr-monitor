@@ -44,6 +44,16 @@ export TELEGRAM_CHAT_ID="-100xxxxxxxxxx"
 npm start -- --alert-threshold=0.6
 ```
 
+项目已支持从 `t.me` 链接自动识别 channel，例如：
+- `TELEGRAM_CHAT_ID=https://t.me/abisidian_arb_monitor`
+- 或直接使用 `TELEGRAM_CHAT_ID=@abisidian_arb_monitor`
+
+本地已配置 `.env.local` 时，可直接运行：
+
+```bash
+npm run start:local -- --alert-threshold=0.6
+```
+
 查看参数：
 
 ```bash

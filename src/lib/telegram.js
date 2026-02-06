@@ -2,6 +2,45 @@ function normalizeBaseUrl(baseUrl) {
   return String(baseUrl || 'https://api.telegram.org').replace(/\/+$/, '');
 }
 
+function normalizeChatId(chatId) {
+  const raw = String(chatId || '').trim();
+  if (!raw) {
+    return raw;
+  }
+
+  if (raw.startsWith('@') || /^-?\d+$/.test(raw)) {
+    return raw;
+  }
+
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const isTelegramHost =
+      host === 't.me' ||
+      host === 'www.t.me' ||
+      host === 'telegram.me' ||
+      host === 'www.telegram.me';
+
+    if (!isTelegramHost) {
+      return raw;
+    }
+
+    const path = url.pathname.replace(/^\/+|\/+$/g, '');
+    if (!path) {
+      return raw;
+    }
+
+    const channelName = path.split('/')[0];
+    if (!channelName || channelName === 'c') {
+      return raw;
+    }
+
+    return `@${channelName.replace(/^@/, '')}`;
+  } catch {
+    return raw;
+  }
+}
+
 export async function sendTelegramMessage({
   botToken,
   chatId,
@@ -31,7 +70,7 @@ export async function sendTelegramMessage({
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        chat_id: String(chatId),
+        chat_id: normalizeChatId(chatId),
         text,
         disable_web_page_preview: true
       }),
