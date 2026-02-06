@@ -2,6 +2,9 @@ import { getLatestRateHistory, getSpotPrice } from './lib/binance.js';
 import { calculateMetrics } from './lib/metrics.js';
 
 function toPercent(value) {
+  if (!Number.isFinite(value)) {
+    return 'N/A';
+  }
   return `${(value * 100).toFixed(4)}%`;
 }
 
@@ -21,10 +24,8 @@ export async function collectSnapshot(config) {
       timeoutMs: config.timeoutMs
     }),
     getLatestRateHistory({
-      apiKey: config.apiKey,
-      apiSecret: config.apiSecret,
-      baseUrl: config.baseUrl,
-      recvWindow: config.recvWindow,
+      earnBaseUrl: config.earnBaseUrl,
+      projectId: config.projectId,
       timeoutMs: config.timeoutMs
     })
   ]);

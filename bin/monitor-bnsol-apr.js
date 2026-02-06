@@ -18,22 +18,7 @@ async function main() {
     return;
   }
 
-  const apiKey = process.env.BINANCE_API_KEY;
-  const apiSecret = process.env.BINANCE_API_SECRET;
-  if (!apiKey || !apiSecret) {
-    process.stderr.write(
-      '缺少环境变量 BINANCE_API_KEY 或 BINANCE_API_SECRET。\n\n'
-    );
-    process.stderr.write(`${usage()}\n`);
-    process.exitCode = 1;
-    return;
-  }
-
-  await runMonitor({
-    ...cliConfig,
-    apiKey,
-    apiSecret
-  });
+  await runMonitor(cliConfig);
 }
 
 main().catch((error) => {

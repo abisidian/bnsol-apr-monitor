@@ -1,52 +1,87 @@
-import crypto from 'node:crypto';
-
-function buildQuery(params) {
-  return Object.entries(params)
-    .filter(([, value]) => value !== undefined && value !== null && value !== '')
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-    .join('&');
-}
-
-export function buildSignedQuery({ params, secret }) {
-  if (!secret) {
-    throw new Error('缺少 API Secret');
+function findFirstPositiveNumberByKeys(input, keys) {
+  if (!input || typeof input !== 'object') {
+    return null;
   }
 
-  const query = buildQuery(params);
-  const signature = crypto.createHmac('sha256', secret).update(query).digest('hex');
-  return `${query}&signature=${signature}`;
-}
-
-export function pickLatestRateRecord(rows) {
-  if (!Array.isArray(rows) || rows.length === 0) {
-    throw new Error('兑换率历史数据为空');
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const value = findFirstPositiveNumberByKeys(item, keys);
+      if (value !== null) {
+        return value;
+      }
+    }
+    return null;
   }
 
-  let latest = rows[0];
-  for (const row of rows.slice(1)) {
-    if (Number(row.time) > Number(latest.time)) {
-      latest = row;
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(input, key)) {
+      const value = Number(input[key]);
+      if (Number.isFinite(value) && value > 0) {
+        return value;
+      }
     }
   }
 
-  const exchangeRate = Number(latest.exchangeRate);
-  const annualPercentageRate = Number(latest.annualPercentageRate);
-  const time = Number(latest.time);
-
-  if (!Number.isFinite(exchangeRate) || exchangeRate <= 0) {
-    throw new Error(`无效 exchangeRate: ${latest.exchangeRate}`);
+  for (const value of Object.values(input)) {
+    const next = findFirstPositiveNumberByKeys(value, keys);
+    if (next !== null) {
+      return next;
+    }
   }
 
-  if (!Number.isFinite(annualPercentageRate) || annualPercentageRate < 0) {
-    throw new Error(`无效 annualPercentageRate: ${latest.annualPercentageRate}`);
+  return null;
+}
+
+function findFirstTimestamp(input) {
+  if (!input || typeof input !== 'object') {
+    return null;
   }
 
-  return {
-    exchangeRate,
-    annualPercentageRate,
-    time
-  };
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const value = findFirstTimestamp(item);
+      if (value !== null) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  const keys = ['time', 'updateTime', 'updatedAt', 'timestamp'];
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(input, key)) {
+      const value = Number(input[key]);
+      if (Number.isFinite(value) && value > 0) {
+        return value;
+      }
+    }
+  }
+
+  for (const value of Object.values(input)) {
+    const next = findFirstTimestamp(value);
+    if (next !== null) {
+      return next;
+    }
+  }
+
+  return null;
+}
+
+export function extractExchangeRateFromProjectDetail(payload) {
+  const exchangeRate = findFirstPositiveNumberByKeys(payload, ['exchangeRate']);
+  if (exchangeRate === null) {
+    throw new Error(`未找到有效 exchangeRate: ${JSON.stringify(payload)}`);
+  }
+  return exchangeRate;
+}
+
+export function extractAprFromProjectDetail(payload) {
+  return findFirstPositiveNumberByKeys(payload, [
+    'annualPercentageRate',
+    'apr',
+    'apy',
+    'yieldRate'
+  ]);
 }
 
 async function requestJson({ url, headers = {}, timeoutMs = 10_000, fetchImpl = fetch }) {
@@ -94,40 +129,29 @@ export async function getSpotPrice({
 }
 
 export async function getLatestRateHistory({
-  apiKey,
-  apiSecret,
-  baseUrl = 'https://api.binance.com',
-  recvWindow = 5_000,
+  earnBaseUrl = 'https://www.binance.com',
+  projectId = 'BNSOL',
   timeoutMs = 10_000,
   fetchImpl,
   now = () => Date.now()
 }) {
-  if (!apiKey) {
-    throw new Error('缺少 BINANCE_API_KEY');
-  }
-  if (!apiSecret) {
-    throw new Error('缺少 BINANCE_API_SECRET');
+  const url = new URL(
+    '/bapi/earn/v1/friendly/earn/restaking/project/detail',
+    earnBaseUrl
+  );
+  if (projectId) {
+    url.searchParams.set('projectId', projectId);
   }
 
-  const query = buildSignedQuery({
-    params: {
-      recvWindow,
-      size: 1,
-      timestamp: now()
-    },
-    secret: apiSecret
-  });
-
-  const url = `${baseUrl}/sapi/v1/sol-staking/sol/history/rateHistory?${query}`;
   const data = await requestJson({
-    url,
+    url: url.toString(),
     timeoutMs,
-    headers: {
-      'X-MBX-APIKEY': apiKey
-    },
     fetchImpl
   });
 
-  const rows = Array.isArray(data) ? data : data?.rows;
-  return pickLatestRateRecord(rows);
+  return {
+    exchangeRate: extractExchangeRateFromProjectDetail(data),
+    annualPercentageRate: extractAprFromProjectDetail(data),
+    time: findFirstTimestamp(data) ?? now()
+  };
 }

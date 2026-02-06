@@ -13,7 +13,8 @@ export function parseCliArgs(argv) {
     once: false,
     redeemDays: 4,
     baseUrl: 'https://api.binance.com',
-    recvWindow: 5_000,
+    earnBaseUrl: 'https://www.binance.com',
+    projectId: 'BNSOL',
     timeoutMs: 10_000,
     help: false
   };
@@ -58,8 +59,13 @@ export function parseCliArgs(argv) {
       continue;
     }
 
-    if (key === 'recv-window') {
-      config.recvWindow = parseNumber(value, 'recv-window');
+    if (key === 'earn-base-url') {
+      config.earnBaseUrl = value;
+      continue;
+    }
+
+    if (key === 'project-id') {
+      config.projectId = value.toUpperCase();
       continue;
     }
 
@@ -79,10 +85,6 @@ export function parseCliArgs(argv) {
     throw new Error('redeem-days 必须大于 0');
   }
 
-  if (!Number.isInteger(config.recvWindow) || config.recvWindow <= 0) {
-    throw new Error('recv-window 必须是大于 0 的整数毫秒值');
-  }
-
   if (!Number.isInteger(config.timeoutMs) || config.timeoutMs <= 0) {
     throw new Error('timeout 必须是大于 0 的整数毫秒值');
   }
@@ -94,16 +96,13 @@ export function usage() {
   return [
     '用法: node ./bin/monitor-bnsol-apr.js [options]',
     '',
-    '必需环境变量:',
-    '  BINANCE_API_KEY      Binance API Key',
-    '  BINANCE_API_SECRET   Binance API Secret',
-    '',
     '可选参数:',
     '  --interval=60000       轮询间隔（毫秒），默认 60000',
     '  --symbol=BNSOLSOL      交易对，默认 BNSOLSOL',
     '  --redeem-days=4        赎回周期（天），默认 4',
-    '  --base-url=https://api.binance.com',
-    '  --recv-window=5000',
+    '  --base-url=https://api.binance.com      现货价格接口域名',
+    '  --earn-base-url=https://www.binance.com 赎回兑换率接口域名',
+    '  --project-id=BNSOL',
     '  --timeout=10000        单次请求超时毫秒',
     '  --once                 只执行一轮',
     '  --help, -h             显示帮助'

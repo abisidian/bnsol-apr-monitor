@@ -2,34 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  buildSignedQuery,
-  pickLatestRateRecord
+  extractExchangeRateFromProjectDetail,
+  getLatestRateHistory
 } from '../src/lib/binance.js';
 
-test('签名查询串包含正确参数排序和签名', () => {
-  const query = buildSignedQuery({
-    params: {
-      size: 1,
-      timestamp: 1700000000000,
-      recvWindow: 5000
-    },
-    secret: 'my-secret'
+test('从 project detail 响应提取 exchangeRate', () => {
+  const exchangeRate = extractExchangeRateFromProjectDetail({
+    code: '000000',
+    success: true,
+    data: {
+      projectId: 'BNSOL',
+      exchangeRate: '1.02345678'
+    }
+  });
+
+  assert.equal(exchangeRate, 1.02345678);
+});
+
+test('通过公开 GET 接口获取兑换率且不需要 apikey/secret', async () => {
+  let requestedUrl = '';
+  let requestedHeaders = {};
+  const now = () => 1710000300000;
+  const result = await getLatestRateHistory({
+    earnBaseUrl: 'https://www.binance.com',
+    projectId: 'BNSOL',
+    timeoutMs: 5000,
+    now,
+    fetchImpl: async (url, init) => {
+      requestedUrl = String(url);
+      requestedHeaders = init?.headers ?? {};
+      return {
+        ok: true,
+        json: async () => ({
+          data: {
+            exchangeRate: '1.002',
+            apr: '0.051'
+          }
+        }),
+        text: async () => ''
+      };
+    }
   });
 
   assert.equal(
-    query,
-    'recvWindow=5000&size=1&timestamp=1700000000000&signature=274ce2e0ca5a1809faf71a0bc1ddacc9118c399918566a8187357745eab50d13'
+    requestedUrl,
+    'https://www.binance.com/bapi/earn/v1/friendly/earn/restaking/project/detail?projectId=BNSOL'
   );
-});
-
-test('从历史数据中提取最新一条兑换率', () => {
-  const latest = pickLatestRateRecord([
-    { time: 1710000100000, exchangeRate: '1.001', annualPercentageRate: '0.09' },
-    { time: 1710000300000, exchangeRate: '1.002', annualPercentageRate: '0.10' },
-    { time: 1710000200000, exchangeRate: '1.0015', annualPercentageRate: '0.095' }
-  ]);
-
-  assert.equal(latest.exchangeRate, 1.002);
-  assert.equal(latest.annualPercentageRate, 0.1);
-  assert.equal(latest.time, 1710000300000);
+  assert.equal(requestedHeaders['X-MBX-APIKEY'], undefined);
+  assert.equal(result.exchangeRate, 1.002);
+  assert.equal(result.annualPercentageRate, 0.051);
+  assert.equal(result.time, 1710000300000);
 });
