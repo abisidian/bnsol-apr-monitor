@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node ./bin/monitor-bnsol-apr.js",
+    "start": "node --env-file-if-exists=.env.local ./bin/monitor-bnsol-apr.js",
     "start:local": "node --env-file=.env.local ./bin/monitor-bnsol-apr.js",
     "test": "node --test"
   }
